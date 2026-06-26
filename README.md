@@ -1,6 +1,6 @@
 # 轻量级 RPC 框架
 
-MPRPC 是一个基于 **muduo** 网络库和 **ZooKeeper** 的轻量级 C++ RPC 框架，支持服务注册发现和 Protobuf 序列化。
+MYRPC 是一个基于 **muduo** 网络库和 **ZooKeeper** 的轻量级 C++ RPC 框架，支持服务注册发现和 Protobuf 序列化。
 
 ## ✨ 特性
 
