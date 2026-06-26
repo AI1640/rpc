@@ -1,0 +1,90 @@
+// 提供rpc远程服务，由service继承而来
+#include<iostream>
+#include<string>
+#include"user.pb.h"
+#include"mprpcapplication.h"
+#include"rpcprovider.h"
+/*
+Userservice：原来是一个本地服务，提供两个进程内的本地方法 Login和GetFriendLists
+*/
+// 业务代码
+class UserService : public fixbug::UsrServiceRpc  // 使用rpc服务器发布端（provider）
+{
+public:
+    bool Login(std::string name,std::string pwd) 
+    {
+        std::cout<<"doing local service:Login"<<std::endl;
+        std::cout<<"name: "<<name<<" pwd: " << pwd<<std::endl; 
+        return true;
+    }
+    bool Register(uint32_t id, std::string name, std::string pwd)
+    {
+        std::cout<<"doing local service:Register"<<std::endl;
+        std::cout<<"id"<<id<<"name: "<<name<<" pwd: " << pwd<<std::endl; 
+        return true;
+    }
+    /*
+    1、caller  -->  Login(LoginRequest)  -->  muduo --> callee
+    2、callee  -->  Login(LoginRequest) --> 交到重写的方法上
+    */
+
+    // 重写virtual方法    框架直接调用  在使用框架而不是搭建框架
+    void Login(::google::protobuf::RpcController* controller,
+                       const ::fixbug::LoginRequest* request, // 已经反序列化
+                       ::fixbug::LoginResponse* response, // 对象自己做序列化
+                       ::google::protobuf::Closure* done)
+    {
+        // 框架给业务上传了请求参数Request，业务获取相应数据做本地业务
+        std::string name = request->name();
+        std::string pwd = request->pwd();
+
+        // 本地业务
+        bool login_result = Login(name,pwd);
+
+        // 把响应写入对象
+        fixbug::ResultCode *code = response->mutable_result();
+        code->set_errcode(1);
+        code->set_errmsg("login do error!");
+        response->set_success(login_result);
+
+        // 执行回调操作  执行响应消息的序列化和网络发送 （框架完成）
+        done->Run();
+    }
+
+    void Rgiester(::google::protobuf::RpcController* controller,
+                       const ::fixbug::RegisterRequest* request,
+                       ::fixbug::RegisterResponse* response,
+                       ::google::protobuf::Closure* done)
+    {
+        // 框架给业务上传了请求参数Request，业务获取相应数据做本地业务
+        uint32_t id = request->id();
+        std::string name = request->name();
+        std::string pwd = request->pwd();
+
+        // 本地业务
+        bool register_result = Register(id,name,pwd);
+
+        // 把响应写入对象
+        fixbug::ResultCode *code = response->mutable_result();
+        code->set_errcode(0);
+        code->set_errmsg("");
+        response->set_success(register_result);
+
+        // 执行回调操作  执行响应消息的序列化和网络发送 （框架完成）
+        done->Run();
+    }
+};
+
+int main(int argc, char **argv)
+{
+    // 调用框架的初始化操作
+    MprpcApplication::Init(argc,argv);
+
+    // 把UserService对象发布在rpc节点上，rpovider是一个rpc网络服务对象
+    RpcProvider provider;
+    provider.NotifyService(new UserService());
+    // 启动rpc服务发布节点 Run() 之后 进程进入阻塞状态 等待远程rpc调用请求
+    provider.Run();
+
+    return 0;
+}
